@@ -1,0 +1,42 @@
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#12343b;--tief:#0b2429;--feld:#1d4a53;--ink:#fff;--leise:#b5d0d3;--dunkel:#0b2429;--rot:#ff7d5c;--gelb:#ffd23f;--tuerkis:#5fdcc4;--lila:#c3b1ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Red Hat Display",system-ui,sans-serif;overflow-x:hidden}
+h1,h2,p{margin:0}h1,h2{line-height:1.1;font-weight:800;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:48px;padding:8px 18px;background:var(--feld);font-weight:700;touch-action:manipulation}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.haupt{background:var(--gelb);color:var(--dunkel)}
+input,select{min-height:48px;border-radius:12px;border:2px solid var(--leise);background:var(--tief);padding:8px 14px;width:100%}
+.b{display:inline-grid;place-items:center;flex:none;font-weight:800;color:var(--dunkel);border-radius:10px;width:2em;height:2em}
+.b0{background:var(--rot)}.b1{background:var(--gelb)}.b2{background:var(--tuerkis)}.b3{background:var(--lila)}
+.pkt{display:inline-block;flex:none;width:.8em;height:.8em;border-radius:50%}
+.leise{color:var(--leise)}.zahl{font-variant-numeric:tabular-nums}.name{overflow-wrap:anywhere}
+#netz{position:fixed;inset:auto 0 0;background:var(--rot);color:var(--dunkel);text-align:center;font-weight:700;padding:8px;z-index:9}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const FARBE=["#ff7d5c","#ffd23f","#5fdcc4","#c3b1ff","#ff9ecb","#8fd0ff","#c5e86c","#ffb36b"],BU=["A","B","C","D"];
+// Nur neu zeichnen, wenn sich wirklich etwas geändert hat
+const setz=(id,h)=>{const e=$(id);if(e._h!==h){e._h=h;e.innerHTML=h}};
+const merk={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+// Rangliste mit geteilten Plätzen bei Gleichstand
+const rang=t=>{const s=[...t].sort((a,b)=>b.p-a.p||a.name.localeCompare(b.name,"de"));return s.map(x=>({...x,r:1+s.filter(y=>y.p>x.p).length}))};
+let ST=null,versatz=0,ws=null,warte=600,puls=0;
+const sende=m=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))};
+const rest=()=>ST&&ST.ends?Math.max(0,Math.ceil((ST.ends-Date.now()-versatz)/1000)):null;
+function verbinde(hallo,bei){
+  const s=ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  s.onopen=()=>{warte=600;puls=Date.now();$("netz").hidden=true;hallo()};
+  s.onmessage=e=>{puls=Date.now();if(e.data==="pong")return;const m=JSON.parse(e.data);if(m.t==="stand"){versatz=m.now-Date.now();ST=m}bei(m)};
+  s.onclose=()=>{if(ws!==s)return;$("netz").hidden=false;setTimeout(()=>verbinde(hallo,bei),warte);warte=Math.min(warte*1.6,5000)};
+}
+setInterval(()=>{if(!ws||ws.readyState!==1)return;if(Date.now()-puls>25000){ws.close();return}ws.send("ping")},8000);
+</script>

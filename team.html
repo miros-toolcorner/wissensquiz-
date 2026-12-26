@@ -1,0 +1,53 @@
+<!DOCTYPE html><html lang="de"><head><title>Wissensquiz</title><!--GEMEINSAM-->
+<style>
+#app{min-height:100%;display:flex;flex-direction:column;padding:16px;max-width:900px;margin:auto}
+header{display:flex;align-items:center;gap:10px;font-weight:700;padding-bottom:12px;border-bottom:2px solid var(--feld)}
+header .name{flex:1}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:16px 0}
+.mitte{text-align:center;align-items:center}
+h1{font-size:clamp(30px,7vw,48px)}h2{font-size:clamp(23px,4.6vw,36px)}
+form{display:grid;gap:12px;width:100%;max-width:420px}
+form input{font-size:20px;text-align:center}
+.kopf{display:flex;justify-content:space-between;gap:12px}
+#uhr{font-weight:800;font-size:22px}
+.wahl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wahl button{display:flex;align-items:center;gap:14px;text-align:left;min-height:clamp(76px,15vh,130px);font-size:clamp(18px,2.8vw,25px);line-height:1.15;border:4px solid transparent;color:#fff;opacity:1}
+.wahl button.an{background:#fff;color:var(--dunkel)}
+.wahl.fest button:not(.an):not(.ok){opacity:.45}
+.wahl button.ok{background:var(--tuerkis);color:var(--dunkel);border-color:#fff}
+.wahl button.ok .b{background:#fff}
+.gross{font-size:clamp(52px,14vw,96px);font-weight:800;line-height:1}
+@media(max-width:560px){.wahl{grid-template-columns:minmax(0,1fr)}.wahl button{min-height:68px}}
+</style></head><body>
+<div id="app"><header id="kopf" hidden></header>
+<main id="anmelden" class="mitte" hidden><h1>Wissensquiz</h1><p class="leise">Wie heisst euer Team?</p>
+<form id="form"><input id="teamname" maxlength="24" autocomplete="off" aria-label="Teamname" placeholder="Teamname" required><button class="haupt">Mitspielen</button><p id="fehler" role="alert"></p></form></main>
+<main id="spiel" hidden></main></div>
+<div id="netz" role="status" hidden>Verbindung wird wieder aufgebaut …</div>
+<script>
+const KEY="wissensquiz-team";let ich=merk.get(KEY),wahl=null;
+const anmelden=()=>{$("kopf").hidden=$("spiel").hidden=true;$("anmelden").hidden=false};
+const hallo=()=>ich?sende({t:"team",id:ich.id,key:ich.key}):anmelden();
+verbinde(hallo,m=>{
+  if(m.t==="ok"){ich={id:m.id,key:m.key};merk.set(KEY,ich);$("teamname").value=""}
+  if(m.t==="weg"){ich=null;merk.set(KEY,null);anmelden()}
+  if(m.t==="nein")$("fehler").textContent=m.text;
+  if(m.t==="stand"){wahl=m.meine;zeichne()}
+});
+$("form").addEventListener("submit",e=>{e.preventDefault();$("fehler").textContent="";sende({t:"team",name:$("teamname").value})});
+function zeichne(){
+  const s=ST,t=rang(s.teams).find(x=>x.id===s.ich);if(!t)return;
+  $("anmelden").hidden=true;$("kopf").hidden=$("spiel").hidden=false;$("fehler").textContent="";
+  setz("kopf",`<span class="pkt" style="background:${FARBE[t.c]}"></span><span class="name">${esc(t.name)}</span><span class="zahl">${t.p} ${t.p===1?"Punkt":"Punkte"}</span>`);
+  const sp=$("spiel");let h="",mitte=true;
+  if(s.phase==="lobby")h=`<h1>Ihr seid dabei!</h1><p class="leise">Gleich geht es los. Lasst diese Seite offen.</p>`;
+  else if(s.f){mitte=false;const f=s.f,auf=s.phase==="loesung",richtig=auf&&wahl===f.richtig;
+    h=`<div class="kopf leise"><span>Frage ${s.i+1} von ${s.n}, ${esc(f.kat)}</span><span id="uhr" class="zahl"></span></div><h2>${esc(f.text)}</h2>
+    <div class="wahl ${s.phase==="frage"?"":"fest"}">${f.a.map((a,k)=>`<button data-k="${k}" aria-pressed="${wahl===k}" class="${wahl===k?"an":""} ${auf&&k===f.richtig?"ok":""}" ${s.phase==="frage"?"":"disabled"}><span class="b b${k}">${BU[k]}</span><span class="name">${esc(a)}</span></button>`).join("")}</div>
+    <p style="font-weight:700;font-size:20px" role="status">${auf?(richtig?"Richtig! 1 Punkt für euch.":wahl===null?"Keine Antwort abgegeben.":"Leider falsch."):s.phase==="zu"?(wahl===null?"Die Zeit ist um.":"Eure Antwort ist fix. Gleich kommt die Auflösung."):wahl===null?"Tippt eure Antwort an.":"Gespeichert. Ihr könnt noch wechseln, solange die Frage offen ist."}</p>${auf&&f.info?`<p class="leise">${esc(f.info)}</p>`:""}`}
+  else h=`<p class="leise">${s.phase==="ende"?"Schlussrang":"Zwischenrang"}</p><p class="gross zahl">${t.r}.</p><h2>${s.phase==="ende"&&t.r===1?"Ihr habt gewonnen!":`${t.p} ${t.p===1?"Punkt":"Punkte"}`}</h2><p class="leise">von ${s.teams.length} ${s.teams.length===1?"Team":"Teams"}</p>`;
+  sp.className=mitte?"mitte":"";setz("spiel",h);uhr();
+}
+$("spiel").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b||ST.phase!=="frage")return;wahl=+b.dataset.k;sende({t:"antwort",i:ST.i,w:wahl});zeichne()});
+const uhr=()=>{const e=$("uhr"),r=rest();if(e)e.textContent=ST.phase==="frage"&&r!==null?r+" s":""};setInterval(uhr,250);
+</script></body></html>

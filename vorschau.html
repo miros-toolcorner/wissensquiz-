@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="de"><head><title>Quiz-Vorschau</title><!--GEMEINSAM-->
+<style>
+body{overflow:hidden}
+#buehne{height:100%;padding:3.5vh 4vw;display:flex;flex-direction:column;gap:3vh;font-size:clamp(16px,2.6vh,40px)}
+#buehne>*{flex:none}.fuell{flex:1 1 0!important;min-height:0}
+h1{font-size:clamp(36px,9vh,130px)}
+.oben{display:flex;justify-content:space-between;align-items:center;gap:2vw;min-height:8vh}
+#uhr{font-size:7vh;font-weight:800;line-height:1}
+.leiste{height:1.2vh;background:var(--feld);border-radius:1vh;overflow:hidden}#balken{height:100%;width:100%;background:var(--gelb);transform-origin:left}
+.frage{display:flex;align-items:center;font-size:clamp(26px,6.6vh,100px)}
+.anw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vh 1.6vw}
+.anw>div{display:flex;align-items:center;gap:1.6vw;background:var(--feld);border-radius:2vh;padding:1.5vh 1.6vw;min-height:14vh;font-size:clamp(20px,4.1vh,64px);font-weight:700;line-height:1.12;transition:opacity .4s}
+.anw .nein{opacity:.4}.anw .ok{background:var(--tuerkis);color:var(--dunkel)}.anw .ok .b{background:#fff}
+.anw .txt{flex:1}
+.wer{display:flex;flex-wrap:wrap;gap:.3em;font-size:.5em;margin-top:.4em}.wer span,.teams span{display:inline-flex;align-items:center;border-radius:99px;padding:.2em .8em;color:var(--dunkel);font-weight:700}
+.wer .pkt{padding:0;width:1.1em;height:1.1em;border:2px solid var(--dunkel)}
+.unten{min-height:9vh;display:flex;align-items:center;font-size:clamp(17px,3.1vh,48px)}
+.teams{display:flex;flex-wrap:wrap;gap:.5em;align-content:flex-start}
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5vw;align-items:center}
+.lobby .links{display:grid;gap:3vh}.lobby img{width:min(62vh,36vw);background:#fff;border-radius:3vh;display:block}
+.adr{font-size:clamp(18px,3.8vh,56px);font-weight:700;color:var(--gelb);overflow-wrap:anywhere}
+.teams.gr{font-size:clamp(17px,3.2vh,46px)}
+.liste{display:grid;grid-auto-flow:column;gap:1.2vh 3vw;align-content:center}
+.z{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:1vw;align-items:center;font-weight:700;font-size:var(--g)}
+.z .bahn{background:var(--feld);border-radius:1vh;position:relative;overflow:hidden;padding:.35em .7em}
+.z .bahn i{position:absolute;inset:0 auto 0 0;opacity:.95}.z .bahn b{position:relative;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;background:var(--tief);border-radius:.4em;padding:0 .5em}
+.pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5vw;align-items:end;text-align:center}
+.pod div{display:grid;gap:1vh;font-weight:800;font-size:clamp(18px,4.4vh,64px);line-height:1.1}
+.pod p.st{border-radius:2vh 2vh 0 0;color:var(--dunkel);display:grid;place-content:center;animation:hoch .8s cubic-bezier(.2,.9,.3,1) both;transform-origin:bottom}
+@keyframes hoch{from{transform:scaleY(0)}}
+#voll{position:fixed;right:1.5vw;bottom:1.5vh;opacity:0;transition:opacity .3s;font-size:16px}body.maus #voll,#voll:focus-visible{opacity:1}
+@media(max-width:700px){.lobby{grid-template-columns:minmax(0,1fr)}.lobby img{width:min(40vh,60vw)}.anw{grid-template-columns:minmax(0,1fr)}.anw>div{min-height:0}body{overflow:auto}#buehne{height:auto;min-height:100%}h1{font-size:40px}.fuell{flex:1 0 auto!important}}
+</style></head><body>
+<div id="buehne"></div><button id="voll">Vollbild</button>
+<div id="netz" role="status" hidden>Verbindung wird wieder aufgebaut …</div>
+<script>
+verbinde(()=>sende({t:"vorschau"}),m=>{if(m.t==="stand")zeichne()});
+const adr=location.host;
+function zeichne(){
+  const s=ST,r=rang(s.teams);let h="";
+  if(s.phase==="lobby")h=`<div class="lobby fuell"><div class="links"><h1>Wissensquiz</h1><div><p>Code scannen oder diese Adresse öffnen:</p><p class="adr">${esc(adr)}</p></div>
+   <div class="teams gr">${s.teams.length?s.teams.map(t=>`<span style="background:${FARBE[t.c]}">${esc(t.name)}</span>`).join(""):'<p class="leise">Noch kein Team angemeldet</p>'}</div></div><img src="/qr.svg" alt="QR-Code zum Mitspielen"></div>`;
+  else if(s.f){const f=s.f,auf=s.phase==="loesung",n=s.teams.filter(t=>t.hat).length;
+   h=`<div class="oben"><span class="leise">Frage ${s.i+1} von ${s.n}, ${esc(f.kat)}</span><span id="uhr" class="zahl"></span></div><div class="leiste" ${s.phase==="frage"&&s.ends?"":'style="visibility:hidden"'}><div id="balken"></div></div>
+   <h2 class="frage fuell" style="${f.text.length>62?"font-size:clamp(24px,5.6vh,84px)":""}">${esc(f.text)}</h2>
+   <div class="anw">${f.a.map((a,k)=>{const w=auf?s.teams.filter(t=>t.w===k):[];return `<div class="${auf?(k===f.richtig?"ok":"nein"):""}"><span class="b b${k}">${BU[k]}</span><div class="txt name">${esc(a)}${w.length?`<div class="wer">${w.length>5?w.map(t=>`<span class="pkt" style="background:${FARBE[t.c]}"></span>`).join(""):w.map(t=>`<span style="background:${FARBE[t.c]};${k===f.richtig?"border:2px solid var(--dunkel)":""}">${esc(t.name)}</span>`).join("")}</div>`:""}</div></div>`}).join("")}</div>
+   <div class="unten">${auf?esc(f.info):s.phase==="zu"?"Die Antworten sind geschlossen.":`${n} von ${s.teams.length} Teams haben geantwortet`}</div>`}
+  else if(s.phase==="rang"||r.length<2){const mx=Math.max(1,...r.map(t=>t.p)),sp=r.length>10?2:1,z=Math.ceil(r.length/sp)||1;
+   h=`<h1 style="font-size:7vh">${s.phase==="ende"?"Schlussrangliste":"Zwischenstand"}</h1><div class="liste fuell" style="--g:min(5vh,${68/z/1.9}vh);grid-template-rows:repeat(${z},auto);grid-auto-columns:minmax(0,1fr)">${r.map(t=>`<div class="z"><span class="zahl">${t.r}.</span><span class="bahn"><i style="width:${Math.max(0,t.p)/mx*100}%;background:${FARBE[t.c]}"></i><b>${esc(t.name)}</b></span><span class="zahl">${t.p}</span></div>`).join("")}</div>`}
+  else{const sieger=r.filter(t=>t.r===1),top=[r[1],r[0],r[2]],ho={1:46,2:34,3:24},rest=r.slice(3);
+   h=`<h1 style="font-size:clamp(30px,7.5vh,110px)">${sieger.length>1?"Gleichstand an der Spitze!":esc(sieger[0].name)+" gewinnt!"}</h1><div class="pod fuell">${top.map(t=>t?`<div><span class="name">${esc(t.name)}</span><p class="st" style="height:${ho[t.r]}vh;background:${FARBE[t.c]}"><span style="font-size:1.8em">${t.r}.</span><span>${t.p} ${t.p===1?"Punkt":"Punkte"}</span></p></div>`:"<div></div>").join("")}</div>${rest.length?`<p class="leise">${rest.slice(0,12).map(t=>`${t.r}. ${esc(t.name)} (${t.p})`).join(", ")}</p>`:""}`}
+  setz("buehne",h);uhr();
+}
+function uhr(){const e=$("uhr"),r=rest();if(!e)return;const an=ST.phase==="frage"&&r!==null;e.textContent=an?r:"";e.style.color=an&&r<=5?"var(--rot)":"";
+ if(an){const b=$("balken");b.style.transform=`scaleX(${Math.min(1,Math.max(0,(ST.ends-Date.now()-versatz)/1000/ST.sec))})`}}
+setInterval(uhr,100);
+let mt;addEventListener("pointermove",()=>{document.body.classList.add("maus");clearTimeout(mt);mt=setTimeout(()=>document.body.classList.remove("maus"),2500)});
+$("voll").addEventListener("click",()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{}));
+</script></body></html>

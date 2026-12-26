@@ -1,0 +1,77 @@
+<!DOCTYPE html><html lang="de"><head><title>Quiz-Host</title><!--GEMEINSAM-->
+<style>
+#login{min-height:100%;display:grid;place-content:center;gap:16px;padding:20px;text-align:center}
+#login form{display:grid;gap:12px;width:min(340px,86vw)}
+#regie{max-width:1280px;margin:auto;padding:16px;display:grid;gap:16px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.top h1{font-size:24px;flex:1 1 auto}
+.top a{color:var(--dunkel);background:var(--tuerkis);border-radius:12px;padding:12px 18px;font-weight:700;text-decoration:none}
+.sp{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+.f{background:var(--tief);border-radius:18px;padding:20px;display:grid;gap:14px}
+h2{font-size:clamp(22px,2.6vw,32px)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.a li{display:flex;align-items:center;gap:12px;background:var(--feld);border-radius:12px;padding:8px 12px;font-weight:700}
+.a li.ok{background:var(--tuerkis);color:var(--dunkel)}.a .b{width:1.8em;height:1.8em}.a li.ok .b{background:#fff}.a li span:nth-child(2){flex:1}
+.kn{display:flex;flex-wrap:wrap;gap:10px}.kn .haupt{flex:1 1 220px;min-height:64px;font-size:21px}
+.t li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--feld)}
+.t .aus{opacity:.55}.t button{min-height:44px;min-width:44px;padding:0;background:var(--feld)}
+.t .kl{display:flex;gap:4px;align-items:center}.t .kl span{min-width:2em;text-align:center;font-weight:800;font-size:19px}
+.t .b{width:1.7em;height:1.7em;font-size:15px}.t small{display:block;color:var(--leise);font-size:14px}
+.ein{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{display:grid;gap:4px}
+#uhr{font-weight:800;font-size:28px}.zw{display:flex;justify-content:space-between;gap:12px;align-items:center}
+dialog{border:0;border-radius:18px;background:#fff;color:var(--dunkel);max-width:min(420px,90vw);padding:22px}dialog::backdrop{background:#0b2429cc}dialog .kn{margin-top:18px}dialog button{color:#fff}dialog .haupt{min-height:48px!important;font-size:17px!important;color:var(--dunkel)}
+@media(max-width:820px){.sp{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<section id="login" hidden><h1>Quiz-Host</h1><form id="form"><input id="pw" type="password" aria-label="Host-Passwort" placeholder="Host-Passwort" autocomplete="current-password" required><button class="haupt">Anmelden</button><p id="fehler" role="alert"></p></form></section>
+<div id="regie" hidden>
+<div class="top"><h1>Wissensquiz, Host</h1><a href="/vorschau" target="vorschau">Vorschau öffnen</a></div>
+<div class="sp"><div style="display:grid;gap:16px"><section class="f" id="jetzt"></section><section id="next"></section></div>
+<div style="display:grid;gap:16px"><section class="f"><div class="zw"><h2 id="tk"></h2></div><ul class="t" id="teams"></ul></section><section class="kn" id="mehr"></section></div></div></div>
+<dialog id="dlg"><p id="dt" style="font-weight:700;font-size:19px"></p><div class="kn"><button id="dj" class="haupt">Ja</button><button id="dn">Abbrechen</button></div></dialog>
+<div id="netz" role="status" hidden>Verbindung wird wieder aufgebaut …</div>
+<script>
+const KEY="wissensquiz-host";let key=merk.get(KEY),n=50,sec=30;
+const login=()=>{$("regie").hidden=true;$("login").hidden=false};
+verbinde(()=>key?sende({t:"host",key}):login(),m=>{
+  if(m.t==="ok"){key=m.key;merk.set(KEY,key);$("pw").value=""}
+  if(m.t==="nein"){key=null;merk.set(KEY,null);$("fehler").textContent=m.text;login()}
+  if(m.t==="stand")zeichne();
+});
+$("form").addEventListener("submit",e=>{e.preventDefault();$("fehler").textContent="";sende({t:"host",pw:$("pw").value})});
+let ja=null;const frag=(t,f)=>{$("dt").textContent=t;ja=f;$("dlg").showModal()};
+$("dj").onclick=()=>{$("dlg").close();ja&&ja()};$("dn").onclick=()=>$("dlg").close();
+const ZT=[[0,"Ohne Zeitlimit"],[15,"15 Sekunden"],[20,"20 Sekunden"],[30,"30 Sekunden"],[45,"45 Sekunden"],[60,"60 Sekunden"]];
+const opt=(l,w)=>l.map(([v,t])=>`<option value="${v}" ${v===w?"selected":""}>${t}</option>`).join("");
+const kn=(t,x,c="")=>`<button data-t="${t}" class="${c}">${x}</button>`;
+function zeichne(){
+  const s=ST;$("login").hidden=true;$("regie").hidden=false;let h="";const hat=s.teams.filter(t=>t.hat).length,letzte=s.i+1>=s.n;
+  if(s.phase==="lobby")h=`<h2>Teams können sich jetzt anmelden</h2><p class="leise">Öffne die Vorschau auf dem Beamer. Dort steht der QR-Code. Die Adresse für die Teams ist <b style="color:var(--gelb)" class="name">${esc(location.host)}</b>.</p>
+   <div class="ein"><label>Anzahl Fragen<select id="n">${opt([10,20,30,40,50].map(x=>[x,x+" Fragen"]),n)}</select></label><label>Zeit pro Frage<select id="sec">${opt(ZT,sec)}</select></label></div>
+   <div class="kn"><button data-t="start" class="haupt" ${s.teams.length?"":"disabled"}>${s.teams.length?"Quiz starten":"Warten auf das erste Team"}</button></div>`;
+  else if(s.f){const f=s.f;
+   h=`<div class="zw"><span class="leise">Frage ${s.i+1} von ${s.n}, ${esc(f.kat)}</span><span id="uhr" class="zahl"></span></div><h2>${esc(f.text)}</h2>
+   <ul class="a">${f.a.map((a,k)=>`<li class="${k===f.richtig?"ok":""}"><span class="b b${k}">${BU[k]}</span><span class="name">${esc(a)}</span><span class="zahl">${s.teams.filter(t=>t.w===k).length||""}</span></li>`).join("")}</ul><p class="leise">${esc(f.info)}</p>
+   <p style="font-weight:700">${s.phase==="loesung"?"Die Lösung ist sichtbar.":`${hat} von ${s.teams.length} Teams haben geantwortet${s.phase==="zu"?". Antworten sind geschlossen.":"."}`}</p>
+   <div class="kn">${s.phase==="frage"?kn("zu","Antworten schliessen","haupt")+(s.ends?kn("plus","10 Sekunden mehr"):"")+kn("loesen","Direkt auflösen"):s.phase==="zu"?kn("loesen","Auflösen","haupt")+kn("nochmal","Nochmals öffnen"):kn("weiter",letzte?"Zur Siegerehrung":"Nächste Frage","haupt")+(letzte?"":kn("rang","Zwischenstand zeigen"))}${s.i>0?kn("zurueck","Zurück"):""}</div>`}
+  else h=s.phase==="rang"?`<h2>Zwischenstand ist sichtbar</h2><p class="leise">Nach Frage ${s.i+1} von ${s.n}</p><div class="kn">${kn("weiter",letzte?"Zur Siegerehrung":"Nächste Frage","haupt")}${kn("zurueck","Zurück")}</div>`:
+   `<h2>Siegerehrung</h2><p class="leise">Das Podest ist in der Vorschau zu sehen.</p><div class="kn">${kn("neuT","Neue Runde, gleiche Teams","haupt")}${kn("zurueck","Zurück")}</div>`;
+  setz("jetzt",h);
+  setz("next",s.next?`<p class="leise">Als Nächstes: ${esc(s.next.kat)}</p><p><b>${esc(s.next.text)}</b> (${esc(s.next.a)})</p>`:"");
+  $("tk").textContent=s.teams.length?`${s.teams.length} ${s.teams.length===1?"Team":"Teams"}`:"Noch keine Teams";
+  setz("teams",rang(s.teams).map(t=>`<li class="${t.on?"":"aus"}"><span class="pkt" style="background:${FARBE[t.c]}"></span><span class="name"><b>${esc(t.name)}</b>${t.on?"":"<small>nicht verbunden</small>"}</span>${t.w!=null?`<span class="b b${t.w}">${BU[t.w]}</span>`:"<span></span>"}<span class="kl"><button data-p="-1" data-id="${t.id}" aria-label="Punkt abziehen">−</button><span class="zahl">${t.p}</span><button data-p="1" data-id="${t.id}" aria-label="Punkt geben">+</button><button data-kick="${t.id}" aria-label="Team entfernen">×</button></span></li>`).join(""));
+  setz("mehr",(s.phase==="lobby"?"":`<label style="flex:1 1 100%">Zeit ab der nächsten Frage<select id="zeit">${opt(ZT,s.sec)}</select></label>`+(s.phase==="ende"?"":kn("ende","Quiz beenden"))+kn("neuT","Neu starten"))+(s.teams.length?kn("neu","Alles zurücksetzen"):""));
+  uhr();
+}
+const tu=t=>{const s=ST,m={phase:s.phase,i:s.i};
+  if(t==="start")sende({t,...m,n,sec});
+  else if(t==="ende")frag("Quiz jetzt beenden und die Siegerehrung zeigen?",()=>sende({t}));
+  else if(t==="neuT")frag("Neue Runde starten? Die Punkte werden gelöscht, die Teams bleiben angemeldet.",()=>sende({t:"neu",teams:true}));
+  else if(t==="neu")frag("Alles zurücksetzen? Teams und Punkte werden gelöscht.",()=>sende({t:"neu"}));
+  else sende({t,...m})};
+$("regie").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  if(d.t)tu(d.t);if(d.p)sende({t:"punkt",id:d.id,d:+d.p});
+  if(d.kick)frag(`Team «${ST.teams.find(t=>t.id===d.kick)?.name}» entfernen?`,()=>sende({t:"kick",id:d.kick}))});
+$("regie").addEventListener("change",e=>{const v=+e.target.value;if(e.target.id==="n")n=v;if(e.target.id==="sec")sec=v;if(e.target.id==="zeit")sende({t:"zeit",sec:v})});
+// Leertaste oder Pfeil rechts (auch Presenter): gelber Hauptknopf, ausser bei Start und Neustart
+addEventListener("keydown",e=>{if(e.repeat||$("dlg").open||!["Space","ArrowRight","PageDown"].includes(e.code)||/INPUT|SELECT/.test(e.target.tagName)||!ST||["lobby","ende"].includes(ST.phase))return;e.preventDefault();document.querySelector("#jetzt .haupt")?.click()});
+const uhr=()=>{const e=$("uhr"),r=rest();if(e)e.textContent=ST.phase==="frage"&&r!==null?r+" s":""};setInterval(uhr,250);
+</script></body></html>
